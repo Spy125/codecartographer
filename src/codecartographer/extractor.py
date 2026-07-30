@@ -1,7 +1,7 @@
 """Per-file AST extraction.
 
 Parses a source file once and collects the imports, function and class
-definitions, call sites, and ``if __name__ == "__main__"`` guard.
+definitions, call sites, and the "__main__" guard.
 
 Cross-file name resolution is handled by the analyzer, not here.
 """

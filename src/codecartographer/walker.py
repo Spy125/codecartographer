@@ -25,9 +25,9 @@ class SourceFile:
 
 
 def discover(root: Path) -> list[SourceFile]:
-    """Return every .py file under *root* with its dotted module name.
+    """Return every .py file under root with its dotted module name.
 
-    Module names are relative to *root*. A leading ``src/`` component is
+    Module names are relative to root. A leading src/ component is
     stripped so that src-layout projects produce natural module names.
     """
     root = root.resolve()

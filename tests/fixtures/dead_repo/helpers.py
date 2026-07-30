@@ -7,5 +7,5 @@ def internal():
 
 
 def orphan():
-    """Nobody calls this — the analyzer should flag it."""
+    """Nobody calls this - the analyzer should flag it."""
     return "dead"

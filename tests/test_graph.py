@@ -26,7 +26,7 @@ class TestSCC:
         assert sorted(big) == [["a", "b"], ["x", "y"]]
 
     def test_deep_chain_does_not_recurse(self):
-        # 10k-node chain — would blow the recursion limit if Tarjan were recursive
+        # 10k-node chain - would blow the recursion limit if Tarjan were recursive
         g = make([(str(i), str(i + 1)) for i in range(10_000)])
         assert len(g.strongly_connected_components()) == 10_001
 

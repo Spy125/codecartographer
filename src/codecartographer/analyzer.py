@@ -2,16 +2,16 @@
 
 Combines the per-file ModuleInfo records into:
 
-* the module dependency graph (imports between files in the project)
-* circular imports, via strongly connected components
-* entry points: ``__main__`` guards and modules nothing imports
-* the most depended-on modules
-* a static call graph across the project
-* functions with no static callers
-* the call chain from an entry point to a given function
+- the module dependency graph (imports between files in the project)
+- circular imports, via strongly connected components
+- entry points: __main__ guards and modules nothing imports
+- the most depended-on modules
+- a static call graph across the project
+- functions with no static callers
+- the call chain from an entry point to a given function
 
-Function nodes are identified as ``"pkg.mod::Class.method"``, using ``::``
-to separate module from qualified name. The node ``"pkg.mod::<module>"``
+Function nodes are identified as "pkg.mod::Class.method", using ::
+to separate module from qualified name. The node "pkg.mod::<module>"
 represents a module's top-level code.
 """
 
@@ -103,14 +103,12 @@ def analyze(root: Path) -> AnalysisResult:
     )
 
 
-# ---------------------------------------------------------------------------
 # Module dependency graph
-# ---------------------------------------------------------------------------
 
 def _resolve_internal(target: str, known: set[str]) -> str | None:
     """Match a dotted import target to a project module by longest prefix.
 
-    ``import pkg.mod.thing`` matches "pkg.mod" when "pkg.mod.thing" is not
+    "pkg.mod.thing" matches the module "pkg.mod" when "pkg.mod.thing" is not
     itself a module in the project.
     """
     parts = target.split(".")
@@ -147,9 +145,7 @@ def _build_module_graph(
     return graph, external
 
 
-# ---------------------------------------------------------------------------
 # Entry points
-# ---------------------------------------------------------------------------
 
 def _find_entry_points(modules: dict[str, ModuleInfo], graph: DiGraph) -> list[str]:
     entries = []
@@ -167,9 +163,7 @@ def _find_entry_points(modules: dict[str, ModuleInfo], graph: DiGraph) -> list[s
     return sorted(set(entries))
 
 
-# ---------------------------------------------------------------------------
 # Call graph
-# ---------------------------------------------------------------------------
 
 def _build_call_graph(
     modules: dict[str, ModuleInfo],
@@ -292,9 +286,7 @@ def _build_call_graph(
     return graph, function_index, resolved_count, unresolved_count
 
 
-# ---------------------------------------------------------------------------
 # Unused functions
-# ---------------------------------------------------------------------------
 
 def _find_unused(
     modules: dict[str, ModuleInfo],
@@ -325,14 +317,12 @@ def _find_unused(
     return sorted(unused)
 
 
-# ---------------------------------------------------------------------------
 # Call chain lookup
-# ---------------------------------------------------------------------------
 
 def explain_path(result: AnalysisResult, target: str) -> tuple[str | None, list[str]]:
-    """Return the shortest call chain from an entry point to *target*.
+    """Return the shortest call chain from an entry point to a function.
 
-    *target* accepts a full node id ("mod::func") or a bare name, which is
+    The target may be a full node id ("mod::func") or a bare name, which is
     resolved when it matches exactly one function.
 
     Returns (error_message, path); error_message is None on success.
