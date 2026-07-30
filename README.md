@@ -147,7 +147,3 @@ and the CLI. It includes fixture repositories with known properties, such as a
 deliberate import cycle and a deliberately uncalled function, so the analyzer's
 findings are checked against expected results. One test asserts that two runs
 over the same sources produce identical output.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
