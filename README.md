@@ -26,7 +26,7 @@ implemented directly rather than pulled from a library.
 ## Installation
 
 ```bash
-git clone https://github.com/Spy125/codecartographer
+git clone https://github.com/ShezinKhais/codecartographer
 cd codecartographer
 pip install -e .
 ```
