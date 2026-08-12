@@ -9,6 +9,7 @@ as a static page.
 from __future__ import annotations
 
 import json
+from html import escape
 
 from .analyzer import AnalysisResult
 from .report import to_dict
@@ -328,4 +329,7 @@ def to_html(result: AnalysisResult) -> str:
     data = json.dumps(to_dict(result), separators=(",", ":"))
     # A literal </script> inside the JSON would end the data block early.
     data = data.replace("</", "<\\/")
-    return _TEMPLATE.replace("__TITLE__", result.root.name).replace("__DATA__", data)
+    # The title is the analysed directory's name, which on most filesystems may
+    # contain angle brackets, so it is escaped rather than interpolated raw.
+    title = escape(result.root.name)
+    return _TEMPLATE.replace("__TITLE__", title).replace("__DATA__", data)
