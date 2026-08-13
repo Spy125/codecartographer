@@ -36,11 +36,20 @@ jobs:
 
       # Analysing the project with its own packaged build is the end-to-end
       # check: it exercises the console attach, the walker, and every writer.
+      #
+      # Start-Process -Wait, not `./the.exe`. This is a windowed-subsystem
+      # binary, and PowerShell hands control straight back for one of those
+      # rather than waiting, so a plain invocation reaches the assertions below
+      # before the analysis has written anything.
       - name: Check the executable runs
         run: |
-          ./dist/CodeCartographer.exe analyze src --all --out ci-report
-          if (-not (Test-Path ci-report/map.html)) { throw "map.html was not written" }
-          if (-not (Test-Path ci-report/report.json)) { throw "report.json was not written" }
+          $p = Start-Process -FilePath ./dist/CodeCartographer.exe `
+                 -ArgumentList "analyze","src","--all","--out","ci-report" `
+                 -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the executable exited $($p.ExitCode)" }
+          foreach ($f in "map.html","report.json","report.md") {
+            if (-not (Test-Path "ci-report/$f")) { throw "$f was not written" }
+          }
 
       - uses: actions/upload-artifact@v4
         with:
