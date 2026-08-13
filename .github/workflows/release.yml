@@ -43,8 +43,9 @@ jobs:
       # before the analysis has written anything.
       - name: Check the executable runs
         run: |
+          # No format flags: analyze writes all three when none is given.
           $p = Start-Process -FilePath ./dist/CodeCartographer.exe `
-                 -ArgumentList "analyze","src","--all","--out","ci-report" `
+                 -ArgumentList "analyze","src","--out","ci-report" `
                  -NoNewWindow -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the executable exited $($p.ExitCode)" }
           foreach ($f in "map.html","report.json","report.md") {
