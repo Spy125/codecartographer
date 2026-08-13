@@ -1,0 +1,54 @@
+name: release
+
+# Builds the Windows executable and attaches it to the release, so the binary
+# on GitHub is always produced from the tagged source rather than from whatever
+# happened to be on a laptop.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -e ".[dev]"
+          pip install pyinstaller
+
+      - name: Test before packaging
+        run: pytest -q
+
+      - name: Build
+        working-directory: packaging
+        run: pyinstaller codecartographer.spec --noconfirm --distpath ../dist --workpath ../build
+
+      # Analysing the project with its own packaged build is the end-to-end
+      # check: it exercises the console attach, the walker, and every writer.
+      - name: Check the executable runs
+        run: |
+          ./dist/CodeCartographer.exe analyze src --all --out ci-report
+          if (-not (Test-Path ci-report/map.html)) { throw "map.html was not written" }
+          if (-not (Test-Path ci-report/report.json)) { throw "report.json was not written" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeCartographer-windows
+          path: dist/CodeCartographer.exe
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/CodeCartographer.exe
