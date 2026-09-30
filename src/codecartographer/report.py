@@ -42,6 +42,20 @@ def to_dict(result: AnalysisResult) -> dict:
         "modules": modules,
         "module_edges": [[a, b] for a, b in result.module_graph.edges()],
         "call_edges": [[a, b] for a, b in result.call_graph.edges()],
+        # Every call-graph node, so a reader of the report can place the ends of
+        # a call edge without re-parsing the sources. explain_path's job is a
+        # shortest path over call_edges, and this is the other half of what
+        # that needs.
+        #
+        # Only the line number is stored. A node id is exactly
+        # "<module>::<qualname>" (see analyzer.fn_id), and neither half can
+        # contain "::", so carrying the module and qualname again would add
+        # half as much JSON as the entire rest of the report for nothing.
+        "functions": {
+            node: {"line": lineno}
+            for node, (mod, _qualname, lineno) in sorted(result.function_index.items())
+            if mod in result.modules
+        },
         "cycles": result.cycles,
         "entry_points": result.entry_points,
         "hotspots": [

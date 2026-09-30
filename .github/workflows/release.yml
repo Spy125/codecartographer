@@ -1,0 +1,64 @@
+name: release
+
+# Builds the Windows executable and attaches it to the release, so the binary
+# on GitHub is always produced from the tagged source rather than from whatever
+# happened to be on a laptop.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          pip install -e ".[dev]"
+          pip install pyinstaller
+
+      - name: Test before packaging
+        run: pytest -q
+
+      - name: Build
+        working-directory: packaging
+        run: pyinstaller codecartographer.spec --noconfirm --distpath ../dist --workpath ../build
+
+      # Analysing the project with its own packaged build is the end-to-end
+      # check: it exercises the console attach, the walker, and every writer.
+      #
+      # Start-Process -Wait, not `./the.exe`. This is a windowed-subsystem
+      # binary, and PowerShell hands control straight back for one of those
+      # rather than waiting, so a plain invocation reaches the assertions below
+      # before the analysis has written anything.
+      - name: Check the executable runs
+        run: |
+          # No format flags: analyze writes all three when none is given.
+          $p = Start-Process -FilePath ./dist/CodeCartographer.exe `
+                 -ArgumentList "analyze","src","--out","ci-report" `
+                 -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the executable exited $($p.ExitCode)" }
+          foreach ($f in "map.html","report.json","report.md") {
+            if (-not (Test-Path "ci-report/$f")) { throw "$f was not written" }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeCartographer-windows
+          path: dist/CodeCartographer.exe
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/CodeCartographer.exe

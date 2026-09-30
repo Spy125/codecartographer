@@ -33,6 +33,20 @@ pip install -e .
 
 Requires Python 3.10 or later.
 
+### Windows executable
+
+Download `CodeCartographer.exe` from the
+[latest release](https://github.com/ShezinKhais/codecartographer/releases/latest)
+and run it. No Python, no dependencies. It opens the window; dropping a folder
+or a `.zip` on the icon opens it with that already filled in, and passing a
+subcommand still gets the command line, so `CodeCartographer.exe analyze src`
+works too.
+
+It ships as a single file rather than a folder, which is the opposite of the
+choice [echolock](https://github.com/ShezinKhais/echolock) makes and for the
+opposite reason: this program is the standard library plus tkinter, so the
+whole build is about 10 MB and there is nothing heavy to unpack at startup.
+
 ## Usage
 
 Analyze a repository. By default this writes `report.json`, `report.md`, and an

@@ -13,12 +13,16 @@ from pathlib import Path
 
 from .analyzer import TOP_LEVEL, analyze, explain_path
 from .report import to_json, to_markdown
+from .sources import SourceError, open_source
 from .webview import to_html
 
 
-def _print_summary(result) -> None:
+def _print_summary(result, shown_as=None) -> None:
     s = result.summary
-    print(f"\nCodeCartographer: {result.root}")
+    # For a zip, result.root is the temporary directory it was unpacked into,
+    # which is noise to the reader and a local path the report itself is
+    # careful never to print. Name what the user actually pointed at.
+    print(f"\nCodeCartographer: {shown_as if shown_as is not None else result.root}")
     print(f"   {s['modules']} modules, {s['loc']:,} lines, {s['functions']} functions")
     print(f"   {s['import_edges']} import edges, {s['call_edges']} call edges "
           f"({s['call_resolution']}% of calls resolved)")
@@ -55,33 +59,36 @@ def _print_summary(result) -> None:
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
-    root = Path(args.path)
-    if not root.is_dir():
-        print(f"error: {root} is not a directory", file=sys.stderr)
-        return 2
-    result = analyze(root)
-    if not result.modules:
-        print(f"error: no Python files found under {root}", file=sys.stderr)
-        return 1
-    _print_summary(result)
+    # Everything that reads the sources happens inside the with-block: for a
+    # zip, the tree is a temporary directory that stops existing on the way out.
+    try:
+        with open_source(Path(args.path)) as root:
+            result = analyze(root)
+            if not result.modules:
+                print(f"error: no Python files found under {args.path}", file=sys.stderr)
+                return 1
+            _print_summary(result, shown_as=args.path)
 
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written = []
-    if args.json or args.all:
-        p = out_dir / "report.json"
-        p.write_text(to_json(result), encoding="utf-8")
-        written.append(p)
-    if args.markdown or args.all:
-        p = out_dir / "report.md"
-        p.write_text(to_markdown(result), encoding="utf-8")
-        written.append(p)
-    if args.html or args.all:
-        p = out_dir / "map.html"
-        p.write_text(to_html(result), encoding="utf-8")
-        written.append(p)
-        if args.open:
-            webbrowser.open(p.resolve().as_uri())
+            out_dir = Path(args.out)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            written = []
+            if args.json or args.all:
+                p = out_dir / "report.json"
+                p.write_text(to_json(result), encoding="utf-8")
+                written.append(p)
+            if args.markdown or args.all:
+                p = out_dir / "report.md"
+                p.write_text(to_markdown(result), encoding="utf-8")
+                written.append(p)
+            if args.html or args.all:
+                p = out_dir / "map.html"
+                p.write_text(to_html(result), encoding="utf-8")
+                written.append(p)
+                if args.open:
+                    webbrowser.open(p.resolve().as_uri())
+    except SourceError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     for p in written:
         print(f"   wrote {p}")
     if written:
@@ -89,12 +96,25 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_explain(args: argparse.Namespace) -> int:
-    root = Path(args.path)
-    if not root.is_dir():
-        print(f"error: {root} is not a directory", file=sys.stderr)
+def cmd_gui(args: argparse.Namespace) -> int:
+    # Imported here, not at module scope: tkinter is missing from some Linux
+    # python builds, and the command line must keep working without it.
+    try:
+        from .gui import run
+    except ImportError as e:
+        print(f"error: the desktop interface needs tkinter, which this Python "
+              f"was built without ({e})", file=sys.stderr)
         return 2
-    result = analyze(root)
+    return run(Path(args.path) if args.path else None)
+
+
+def cmd_explain(args: argparse.Namespace) -> int:
+    try:
+        with open_source(Path(args.path)) as root:
+            result = analyze(root)
+    except SourceError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     error, path = explain_path(result, args.function)
     if error:
         print(f"error: {error}", file=sys.stderr)
@@ -118,7 +138,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_analyze = sub.add_parser("analyze", help="analyze a repository and write reports")
-    p_analyze.add_argument("path", help="repository root to analyze")
+    p_analyze.add_argument("path", help="repository root, or a .zip of one")
     p_analyze.add_argument("-o", "--out", default="codecarto-report", help="output directory (default: codecarto-report)")
     p_analyze.add_argument("--json", action="store_true", help="write report.json")
     p_analyze.add_argument("--markdown", action="store_true", help="write report.md")
@@ -127,9 +147,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_analyze.set_defaults(func=cmd_analyze)
 
     p_explain = sub.add_parser("explain", help="show the call chain from an entry point to a function")
-    p_explain.add_argument("path", help="repository root to analyze")
+    p_explain.add_argument("path", help="repository root, or a .zip of one")
     p_explain.add_argument("function", help='target function: "name", "Class.method", or "module::name"')
     p_explain.set_defaults(func=cmd_explain)
+
+    p_gui = sub.add_parser("gui", help="pick a repository in a window and open the map")
+    p_gui.add_argument("path", nargs="?", help="optional repository or .zip to preselect")
+    p_gui.set_defaults(func=cmd_gui)
 
     return parser
 

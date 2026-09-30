@@ -224,8 +224,19 @@ def _build_call_graph(
             else:
                 # import X [as a]
                 target_mod = _resolve_internal(imp.target, known)
-                if target_mod and imp.alias:
-                    aliases[imp.alias] = target_mod
+                if target_mod:
+                    # ImportRecord.alias is the local binding name, which the
+                    # extractor derives as the top package when there is no
+                    # `as` clause. Keying the table on that binding is wrong for
+                    # a dotted import: `import pkg.mod` binds pkg, not pkg.mod,
+                    # and the call is written out in full as pkg.mod.func(). The
+                    # table used to map pkg -> pkg.mod, so no call through the
+                    # commonest import form resolved and everything it reached
+                    # was reported as dead code.
+                    if imp.alias and imp.alias != imp.target.split(".")[0]:
+                        aliases[imp.alias] = target_mod   # import X.Y as a
+                    else:
+                        aliases[imp.target] = target_mod  # import X.Y
         module_of_alias[name] = aliases
 
     # Pass 3: resolve call sites against the tables built above.
@@ -244,15 +255,23 @@ def _build_call_graph(
         if not rest:
             # bare name: local def, imported function, or a class constructor
             return symbols.get(mod, {}).get(head) or imported.get(mod, {}).get(head)
-        # dotted: alias.func() where alias is an imported internal module
-        target_mod = module_of_alias.get(mod, {}).get(head)
-        if target_mod:
-            if len(rest) == 1:
-                return symbols.get(target_mod, {}).get(rest[0])
-            # alias.Class.method or alias.sub.func; try a class method.
-            node = class_methods.get(target_mod, {}).get(rest[0], {}).get(rest[1])
+        # dotted: alias.func(), or the full pkg.mod.func() left by a plain
+        # import. Try the longest prefix first so that pkg.mod beats pkg when
+        # both were imported and both name a module in the project.
+        alias_table = module_of_alias.get(mod, {})
+        for cut in range(len(parts) - 1, 0, -1):
+            target_mod = alias_table.get(".".join(parts[:cut]))
+            if not target_mod:
+                continue
+            tail = parts[cut:]
+            if len(tail) == 1:
+                node = symbols.get(target_mod, {}).get(tail[0])
+            else:
+                # alias.Class.method or alias.sub.func; try a class method.
+                node = class_methods.get(target_mod, {}).get(tail[0], {}).get(tail[1])
             if node:
                 return node
+            break
         # ClassName.method() called directly in the same module
         node = class_methods.get(mod, {}).get(head, {}).get(rest[0])
         if node:
