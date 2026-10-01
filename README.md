@@ -93,15 +93,39 @@ result.entry_points   # ['main']
 result.summary        # counts, edges, call resolution rate
 ```
 
-## The HTML map
+## The HTML report
 
 `map.html` is a single file with no external requests, so it can be opened
-directly from disk, committed, or served as a static page.
+directly from disk, committed, or served as a static page. It carries three
+views behind a switcher, and the figures across the top belong to all of them.
 
-Modules are laid out with a force-directed simulation. Entry points are
-highlighted, modules involved in a circular import are marked, and node size
-reflects how many other modules import it. Selecting a node shows its imports,
-importers, external dependencies, functions, and classes.
+**Map** draws the import graph with a force-directed layout. Selecting a module
+shows its imports, importers, external dependencies, functions and classes.
+
+**Findings** is the static analysis as prose and ruled rows: the circular
+imports as concrete chains, the most depended-on modules ranked on a shared
+scale, the functions nothing appears to call, and the entry points with the
+reason each one qualifies. Selecting a module name here jumps to it on the map.
+
+**Explain** is the `explain` subcommand without the terminal. Give it a function
+name and it lays out the call chain from an entry point as indented hops, naming
+which end is the entry point and which is the target. A name matching more than
+one function says so rather than guessing.
+
+Marks are readable without colour, since colour alone is not information:
+
+| Mark | Meaning |
+|---|---|
+| Round | A module. Its size is how many project modules import it |
+| Square | An entry point: nothing imports it, or it carries a `__main__` guard |
+| Concentric ring | The module is part of a circular import |
+| Doubled line | An import that takes part in a cycle |
+
+The page follows the operating system's light or dark setting. Every control is
+reachable from the keyboard: the view switcher is a tab list, the map pans with
+the arrow keys and zooms with plus and minus, and the module names in Findings
+and Explain are buttons rather than decoration. Below 860px the columns stack
+into one, so the report is legible on a phone.
 
 To see it applied to this repository:
 
